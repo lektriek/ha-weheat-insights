@@ -26,7 +26,8 @@ with one dot per day of heating against the indoor–outdoor difference.
 
 **Heating curve**: advice for the five points of the Weheat heating
     curve (−20, 9, 15, 20 and 25 °C outdoor) that just keeps your target room
-    temperature, next to your current curve if you enter it under Configure;
+    temperature, next to your current curve (read from Weheat Control, or
+    entered under Configure);
     supply temperature against outdoor temperature (up to 25 °C) with both
     curves; before/after comparison of a curve change, corrected for weather.
   - **Operation**: the operating state over the last 24 hours, how the last
@@ -294,7 +295,10 @@ hot water, when left-over DHW heat can be pushed into the heating circuit at a
 high supply temperature.
 
 Enter your current curve under **Configure** to see it next to the advice
-(an extra "Current" column and a dashed line in the chart). Treat the advice
+(an extra "Current" column and a dashed line in the chart). With
+[Weheat Control](#weheat-intelligence-plan-optional) installed the curve is
+read from Weheat instead, and a change made in the app or portal stores the
+change date for the before/after comparison by itself. Treat the advice
 as a starting point, not a guarantee: change the curve in small steps and
 check the rooms stay warm. When you then enter the new values under
 **Configure**, the change date is stored automatically and the before/after
@@ -374,6 +378,10 @@ hot water runs in Intelligence mode, the hot-water tab gets three extra sections
   target set in the heat pump and the temperature at the bottom of the tank.
   Whether the heat pump uses the plan's target is not established.
 
+Weheat Control also reads the heating curve set in Weheat; Weheat Insights
+then uses it as your current curve instead of the one entered under
+Configure (see [Heating-curve advice](#heating-curve-advice)).
+
 Without Weheat Control these sections do not appear, and outside
 Intelligence mode they hide. The plan is linked only when there is exactly
 one Weheat Control installation and one Weheat heat pump: Home Assistant
@@ -400,9 +408,11 @@ change:
 - the target room temperature for the heating-curve advice;
 - the heating system: radiators, underfloor heating or both;
 - your current Weheat heating curve (the five water temperatures from the
-  app or portal), to compare it with the advice in the table and chart;
+  app or portal), to compare it with the advice in the table and chart.
+  With Weheat Control installed these fields are gone: the curve is read
+  from its *Heating curve* sensor;
 - the date of a heating-curve change, for the before/after comparison. It is
-  filled in automatically when you change your current curve.
+  filled in automatically when your current curve changes.
 
 ## How it works
 

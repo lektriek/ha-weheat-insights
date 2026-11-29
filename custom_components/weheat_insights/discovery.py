@@ -170,6 +170,8 @@ class ControlKey(StrEnum):
     DHW_PLAN_TOMORROW = "dhw_plan_tomorrow"
     DHW_PLAN_NEXT = "dhw_plan_next"
     DHW_TARGET_READBACK = "dhw_target_readback"
+    # Diagnostic sensor with the configured heating curve as attributes.
+    HEATING_CURVE = "heating_curve"
 
 
 def map_control_entities(

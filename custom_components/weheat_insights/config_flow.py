@@ -11,7 +11,8 @@ from homeassistant.config_entries import (
     ConfigFlowResult,
     OptionsFlowWithReload,
 )
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
+from homeassistant.core import HomeAssistant, State, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.selector import (
     BooleanSelector,
@@ -50,10 +51,12 @@ from .const import (
     DOMAIN,
 )
 from .discovery import (
+    ControlKey,
     WeheatHeatPump,
     WeheatKey,
     async_get_heat_pump,
     async_get_heat_pumps,
+    async_map_control_entities,
     async_map_heat_pump_entities,
 )
 
@@ -160,6 +163,48 @@ def _curve_options(user_input: dict[str, Any]) -> dict[str, float]:
         for key in CONF_CURRENT_CURVE.values()
         if user_input.get(key) not in (None, "")
     }
+
+
+def parse_control_curve(state: State | None) -> dict[str, float] | None:
+    """Return the curve options from weheat_control's heating-curve sensor.
+
+    The sensor lists the curve's outdoor and water temperatures as
+    attributes. Only the points of the Weheat curve we know are used; None
+    when the sensor has no usable curve.
+    """
+    if state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+        return None
+    outdoor = state.attributes.get("outdoor_temperatures")
+    water = state.attributes.get("water_temperatures")
+    if not isinstance(outdoor, list) or not isinstance(water, list):
+        return None
+    if len(outdoor) != len(water):
+        return None
+    curve: dict[str, float] = {}
+    for x, y in zip(outdoor, water, strict=True):
+        if not all(
+            isinstance(v, (int, float)) and not isinstance(v, bool) for v in (x, y)
+        ):
+            return None
+        if (key := CONF_CURRENT_CURVE.get(float(x))) is not None:
+            curve[key] = round(float(y), 1)
+    return curve or None
+
+
+def async_control_curve(hass: HomeAssistant) -> dict[str, float] | None:
+    """Return the current curve as read from weheat_control, if available."""
+    entity_id = async_map_control_entities(hass).get(ControlKey.HEATING_CURVE)
+    if entity_id is None:
+        return None
+    return parse_control_curve(hass.states.get(entity_id))
+
+
+def with_control_curve(
+    old: dict[str, Any], curve: dict[str, float], today: str
+) -> dict[str, Any]:
+    """Replace the stored current curve by the one read from weheat_control."""
+    new = {k: v for k, v in old.items() if k not in CONF_CURRENT_CURVE.values()}
+    return with_change_date(old, {**new, **curve}, today)
 
 
 def with_change_date(
@@ -329,17 +374,19 @@ class OptionsFlowHandler(OptionsFlowWithReload):
     ) -> ConfigFlowResult:
         """Edit the temperature sources and calculation settings."""
         if user_input is not None:
+            old = dict(self.config_entry.options)
+            today = dt_util.now().date().isoformat()
             options = {
                 **_sources_options(self.hass, user_input),
                 **_calculation_options(user_input),
-                **_curve_options(user_input),
             }
+            if async_control_curve(self.hass) is not None:
+                # The curve is read from weheat_control, not entered: keep it.
+                curve = {k: old[k] for k in CONF_CURRENT_CURVE.values() if k in old}
+            else:
+                curve = _curve_options(user_input)
             return self.async_create_entry(
-                data=with_change_date(
-                    dict(self.config_entry.options),
-                    options,
-                    dt_util.now().date().isoformat(),
-                )
+                data=with_change_date(old, {**options, **curve}, today)
             )
 
         current = dict(self.config_entry.options)
@@ -351,7 +398,11 @@ class OptionsFlowHandler(OptionsFlowWithReload):
                 {
                     **sources.schema,
                     **_calculation_schema(current),
-                    **_curve_schema(current),
+                    **(
+                        {}
+                        if async_control_curve(self.hass) is not None
+                        else _curve_schema(current)
+                    ),
                 }
             ),
         )

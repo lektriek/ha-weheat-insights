@@ -4,10 +4,11 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock
 
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.weheat_insights.config_flow import parse_control_curve
 from custom_components.weheat_insights.discovery import (
     ControlKey,
     RegistryEntity,
@@ -168,3 +169,118 @@ async def test_plan_sensors_removed_with_extension(hass: HomeAssistant) -> None:
     assert _ours(hass, "dhw_plan_target") is None
     assert _ours(hass, "dhw_plan_activity") is None
     assert _dashboard(hass)["control"] == {}
+
+
+CURVE_ATTRS = {
+    "outdoor_temperatures": [-20, 9, 15, 20, 25],
+    "water_temperatures": [42, 27, 23, 20, 18],
+    "unit": "°C",
+}
+
+
+def test_parse_control_curve() -> None:
+    state = State("sensor.curve", "Available", CURVE_ATTRS)
+    assert parse_control_curve(state) == {
+        "current_curve_minus_20": 42.0,
+        "current_curve_9": 27.0,
+        "current_curve_15": 23.0,
+        "current_curve_20": 20.0,
+        "current_curve_25": 18.0,
+    }
+    # Points outside the Weheat curve we know are left out.
+    odd = {"outdoor_temperatures": [-20, 0], "water_temperatures": [40, 30]}
+    assert parse_control_curve(State("sensor.curve", "Available", odd)) == {
+        "current_curve_minus_20": 40.0
+    }
+    for attrs in (
+        {"outdoor_temperatures": None, "water_temperatures": None},
+        {"outdoor_temperatures": [-20, 9], "water_temperatures": [42]},
+        {"outdoor_temperatures": [-20], "water_temperatures": ["x"]},
+        {"outdoor_temperatures": [0], "water_temperatures": [30]},
+    ):
+        assert parse_control_curve(State("sensor.curve", "Available", attrs)) is None
+    assert (
+        parse_control_curve(State("sensor.curve", "unavailable", CURVE_ATTRS)) is None
+    )
+    assert parse_control_curve(None) is None
+
+
+def _add_control_curve(hass: HomeAssistant, attrs: dict) -> str:
+    entry = MockConfigEntry(domain="weheat_control", title="Weheat control")
+    entry.add_to_hass(hass)
+    entity_id = (
+        er.async_get(hass)
+        .async_get_or_create(
+            "sensor",
+            "weheat_control",
+            f"{INSTALLATION}_heating_curve",
+            config_entry=entry,
+        )
+        .entity_id
+    )
+    hass.states.async_set(entity_id, "Available", attrs)
+    return entity_id
+
+
+async def test_current_curve_is_read_from_weheat_control(hass: HomeAssistant) -> None:
+    add_weheat_pump(hass)
+    curve = _add_control_curve(hass, CURVE_ATTRS)
+    entry = await _setup(hass)
+
+    settings = entry.runtime_data.coordinator.settings
+    assert settings.current_curve == {
+        -20.0: 42.0,
+        9.0: 27.0,
+        15.0: 23.0,
+        20.0: 20.0,
+        25.0: 18.0,
+    }
+    # Reading it the first time is not a change.
+    assert settings.curve_changed_on is None
+
+    # The options form no longer asks for the curve.
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    fields = {str(marker) for marker in flow["data_schema"].schema}
+    assert not any(field.startswith("current_curve") for field in fields)
+    hass.config_entries.options.async_abort(flow["flow_id"])
+
+    # Changing it in the Weheat app stores the change date and reloads.
+    hass.states.async_set(
+        curve,
+        "Available",
+        {**CURVE_ATTRS, "water_temperatures": [42, 26, 23, 20, 18]},
+    )
+    await hass.async_block_till_done()
+    settings = entry.runtime_data.coordinator.settings
+    assert settings.current_curve[9.0] == 26.0
+    assert settings.curve_changed_on is not None
+
+    # Unavailable (e.g. another control method) keeps the last curve.
+    hass.states.async_set(curve, "unavailable")
+    await hass.async_block_till_done()
+    assert entry.runtime_data.coordinator.settings.current_curve[9.0] == 26.0
+
+
+async def test_options_flow_keeps_the_control_curve(hass: HomeAssistant) -> None:
+    weheat = add_weheat_pump(hass)
+    _add_control_curve(hass, CURVE_ATTRS)
+    entry = await _setup(hass)
+
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    await hass.config_entries.options.async_configure(
+        flow["flow_id"],
+        {
+            "outdoor_entity": weheat.entity_ids["outside_temperature"],
+            "season_start_month": "9",
+            "season_end_month": "5",
+            "degree_day_base": 18.0,
+            "weighted_degree_days": True,
+            "target_room_temperature": 20.5,
+            "emitter_type": "radiators",
+        },
+    )
+    await hass.async_block_till_done()
+    settings = entry.runtime_data.coordinator.settings
+    assert settings.target_room_c == 20.5
+    assert settings.current_curve[-20.0] == 42.0
+    assert settings.curve_changed_on is None
