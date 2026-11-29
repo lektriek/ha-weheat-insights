@@ -200,6 +200,7 @@ export function pumpView(pump: HeatPumpConfig, t: Localize, index: number): Love
     tile(pump.insights.delta_t, t("delta_t_short")),
     tile(w.power_input, t("power_input_short")),
     tile(w.power_output, t("power_output_short")),
+    tile(w.compressor_percentage, t("compressor_short")),
   ]);
 
   const day = section([
