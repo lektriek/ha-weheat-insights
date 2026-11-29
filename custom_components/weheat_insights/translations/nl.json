@@ -55,12 +55,12 @@
           "weighted_degree_days": "Telt november–februari ×1,1, maart en oktober ×1,0 en april–september ×0,8 (Nederlandse conventie).",
           "target_room_temperature": "De kamertemperatuur waar het stooklijnadvies op mikt.",
           "emitter_type": "Hoe de warmte wordt afgegeven; bepaalt hoeveel minder warmte een lagere watertemperatuur geeft.",
-          "curve_changed_on": "Optioneel. Vergelijkt het stroomverbruik voor verwarming per graaddag voor en na deze datum. Wordt automatisch ingevuld als je je huidige stooklijn hieronder aanpast.",
-          "current_curve_minus_20": "Watertemperatuur van je huidige Weheat-stooklijn bij deze buitentemperatuur (uit de app of het portaal). Optioneel; pas je hem later aan, dan wordt de wijzigingsdatum automatisch opgeslagen.",
-          "current_curve_9": "Watertemperatuur van je huidige Weheat-stooklijn bij deze buitentemperatuur (uit de app of het portaal). Optioneel; pas je hem later aan, dan wordt de wijzigingsdatum automatisch opgeslagen.",
-          "current_curve_15": "Watertemperatuur van je huidige Weheat-stooklijn bij deze buitentemperatuur (uit de app of het portaal). Optioneel; pas je hem later aan, dan wordt de wijzigingsdatum automatisch opgeslagen.",
-          "current_curve_20": "Watertemperatuur van je huidige Weheat-stooklijn bij deze buitentemperatuur (uit de app of het portaal). Optioneel; pas je hem later aan, dan wordt de wijzigingsdatum automatisch opgeslagen.",
-          "current_curve_25": "Watertemperatuur van je huidige Weheat-stooklijn bij deze buitentemperatuur (uit de app of het portaal). Optioneel; pas je hem later aan, dan wordt de wijzigingsdatum automatisch opgeslagen."
+          "curve_changed_on": "Optioneel. Vergelijkt het stroomverbruik voor verwarming per graaddag voor en na deze datum. Wordt automatisch ingevuld als je huidige stooklijn verandert.",
+          "current_curve_minus_20": "Watertemperatuur van je huidige Weheat-stooklijn bij deze buitentemperatuur (uit de app of het portaal). Optioneel; pas je hem later aan, dan wordt de wijzigingsdatum automatisch opgeslagen. Met Weheat Control geïnstalleerd wordt de stooklijn daaruit gelezen en zijn deze velden verborgen.",
+          "current_curve_9": "Watertemperatuur van je huidige Weheat-stooklijn bij deze buitentemperatuur (uit de app of het portaal). Optioneel; pas je hem later aan, dan wordt de wijzigingsdatum automatisch opgeslagen. Met Weheat Control geïnstalleerd wordt de stooklijn daaruit gelezen en zijn deze velden verborgen.",
+          "current_curve_15": "Watertemperatuur van je huidige Weheat-stooklijn bij deze buitentemperatuur (uit de app of het portaal). Optioneel; pas je hem later aan, dan wordt de wijzigingsdatum automatisch opgeslagen. Met Weheat Control geïnstalleerd wordt de stooklijn daaruit gelezen en zijn deze velden verborgen.",
+          "current_curve_20": "Watertemperatuur van je huidige Weheat-stooklijn bij deze buitentemperatuur (uit de app of het portaal). Optioneel; pas je hem later aan, dan wordt de wijzigingsdatum automatisch opgeslagen. Met Weheat Control geïnstalleerd wordt de stooklijn daaruit gelezen en zijn deze velden verborgen.",
+          "current_curve_25": "Watertemperatuur van je huidige Weheat-stooklijn bij deze buitentemperatuur (uit de app of het portaal). Optioneel; pas je hem later aan, dan wordt de wijzigingsdatum automatisch opgeslagen. Met Weheat Control geïnstalleerd wordt de stooklijn daaruit gelezen en zijn deze velden verborgen."
         }
       }
     }
