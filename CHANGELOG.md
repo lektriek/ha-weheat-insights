@@ -7,6 +7,17 @@ notes of its GitHub release, which HACS shows when offering the update.
 
 ## [Unreleased]
 
+### Added
+
+- Live section: compressor usage (%) of the heat pump.
+
+### Changed
+
+- With Weheat Control installed, the current heating curve is read from its
+  *Heating curve* sensor instead of entered under Configure. A change made in
+  the Weheat app or portal stores the change date for the before/after
+  comparison automatically.
+
 ## [0.9.2] - 2026-11-25
 
 ### Changed
