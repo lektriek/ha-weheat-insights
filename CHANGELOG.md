@@ -7,6 +7,8 @@ notes of its GitHub release, which HACS shows when offering the update.
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-11-29
+
 ### Added
 
 - Live section: compressor usage (%) of the heat pump.
@@ -205,7 +207,8 @@ First published release, with everything built up in the versions before it:
 - Operating-state sensors and statistics.
 - Supply/return ΔT sensor.
 
-[Unreleased]: https://github.com/lektriek/ha-weheat-insights/compare/v0.9.2...HEAD
+[Unreleased]: https://github.com/lektriek/ha-weheat-insights/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/lektriek/ha-weheat-insights/compare/v0.9.2...v0.10.0
 [0.9.2]: https://github.com/lektriek/ha-weheat-insights/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/lektriek/ha-weheat-insights/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/lektriek/ha-weheat-insights/compare/v0.8.5...v0.9.0
