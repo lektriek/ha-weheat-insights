@@ -67,7 +67,15 @@ async def async_setup_entry(
     supply = supply_candidates(data.entities)
     return_ = data.entities.get(WeheatKey.RETURN_TEMPERATURE)
     if supply and return_:
-        entities.append(DeltaTSensor(data.pump, supply, return_))
+        entities.append(
+            DeltaTSensor(
+                data.pump,
+                supply,
+                return_,
+                outlet_entity_id=data.entities.get(WeheatKey.WATER_OUTLET_TEMPERATURE),
+                state_entity_id=data.entities.get(WeheatKey.STATE),
+            )
+        )
 
     if data.coordinator is not None:
         has_dhw = WeheatKey.ELECTRICITY_USED_DHW in data.entities
@@ -143,7 +151,14 @@ def _celsius(hass: HomeAssistant, entity_id: str) -> float | None:
 
 
 class DeltaTSensor(WeheatInsightsEntity, SensorEntity):
-    """Supply minus return temperature, updated when either changes."""
+    """Supply minus return temperature of the circuit the pump is heating.
+
+    While heating the house it is the house supply (CH inlet, else the pump
+    outlet) minus the return. During a hot-water run the 3-way valve sends the
+    water through the tank coil: the CH inlet then reads a stale, cooling
+    house loop, so the pump's own outlet is used instead. In standby no water
+    flows and the difference means nothing, so the sensor is unknown.
+    """
 
     _attr_device_class = SensorDeviceClass.TEMPERATURE_DELTA
     _attr_native_unit_of_measurement = UnitOfTemperature.KELVIN
@@ -151,24 +166,35 @@ class DeltaTSensor(WeheatInsightsEntity, SensorEntity):
     _attr_suggested_display_precision = 1
 
     def __init__(
-        self, pump: WeheatHeatPump, supply_entity_ids: list[str], return_entity_id: str
+        self,
+        pump: WeheatHeatPump,
+        supply_entity_ids: list[str],
+        return_entity_id: str,
+        *,
+        outlet_entity_id: str | None = None,
+        state_entity_id: str | None = None,
     ) -> None:
         """Initialise the sensor.
 
         ``supply_entity_ids`` is in order of preference; the first one with a
         value is used, so a CH inlet without a sensor falls back to the outlet.
+        Without a state entity the house circuit is assumed, as before.
         """
         super().__init__(pump, "delta_t")
         self._supplies = supply_entity_ids
         self._return = return_entity_id
+        self._outlet = outlet_entity_id
+        self._state = state_entity_id
 
     async def async_added_to_hass(self) -> None:
         """Start following the source sensors."""
+        sources = [*self._supplies, self._return]
+        for extra in (self._outlet, self._state):
+            if extra and extra not in sources:
+                sources.append(extra)
         self.async_on_remove(
             async_track_state_change_event(
-                self.hass,
-                [*self._supplies, self._return],
-                self._async_source_changed,
+                self.hass, sources, self._async_source_changed
             )
         )
         self._update()
@@ -178,19 +204,38 @@ class DeltaTSensor(WeheatInsightsEntity, SensorEntity):
         self._update()
         self.async_write_ha_state()
 
+    def _circuit(self) -> str:
+        """Which circuit the pump is heating: heating, dhw or none."""
+        if self._state is None or (state := self.hass.states.get(self._state)) is None:
+            return "heating"
+        if state.state in DHW_ACTIVITY:
+            return "dhw"
+        if state.state == "standby":
+            return "none"
+        return "heating"
+
     @callback
     def _update(self) -> None:
+        circuit = self._circuit()
+        supplies = (
+            [self._outlet] if circuit == "dhw" and self._outlet else self._supplies
+        )
         supply_id, supply = next(
             (
                 (entity_id, value)
-                for entity_id in self._supplies
+                for entity_id in supplies
                 if (value := _celsius(self.hass, entity_id)) is not None
             ),
-            (self._supplies[0], None),
+            (supplies[0], None),
         )
-        value = delta_t(supply, _celsius(self.hass, self._return))
+        value = (
+            None
+            if circuit == "none"
+            else delta_t(supply, _celsius(self.hass, self._return))
+        )
         self._attr_native_value = None if value is None else round(value, 2)
         self._attr_extra_state_attributes = {
+            "circuit": circuit,
             "supply_entity_id": supply_id,
             "return_entity_id": self._return,
         }

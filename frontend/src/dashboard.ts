@@ -32,6 +32,25 @@ function tile(entity: string | null | undefined, name: string): LovelaceCardConf
   return entity ? { type: "tile", entity, name } : null;
 }
 
+/**
+ * Show a card only while the heat pump is (or is not) in one of `states`.
+ * Without a state entity the card is always shown when `show` is false
+ * (it is a heating-only card) and never when true (a hot-water-only card).
+ */
+function duringStates(
+  card: LovelaceCardConfig | null,
+  stateEntity: string | undefined,
+  states: string[],
+  show: boolean,
+): LovelaceCardConfig | null {
+  if (!card) return null;
+  if (!stateEntity) return show ? null : card;
+  return {
+    ...card,
+    visibility: [{ condition: "state", entity: stateEntity, [show ? "state" : "state_not"]: states }],
+  };
+}
+
 /** Show a card only while its entity has a value. */
 function whenAvailable(card: LovelaceCardConfig | null): LovelaceCardConfig | null {
   if (!card) return null;
@@ -121,34 +140,37 @@ function changeBars(
     : null;
 }
 
-/** Heat pump states in which an instantaneous COP means something. */
-const RUNNING_STATES = ["heating", "dhw", "legionella_prevention"];
+/** Heat pump states that heat the tank instead of the house. */
+const DHW_STATES = ["dhw", "legionella_prevention"];
 
 /**
  * COP gauge, shown only while the pump runs: in standby the core sensor
- * reports 0, which a red gauge would present as bad performance.
+ * reports 0, which a red gauge would present as bad performance. During a
+ * hot-water run it is labelled as such: the COP is lower at tank
+ * temperatures and not comparable with heating.
  */
-function copGauge(
+function copGauges(
   cop: string | undefined,
   state: string | undefined,
   t: Localize,
-): LovelaceCardConfig | null {
-  if (!cop) return null;
-  const gauge = {
+): (LovelaceCardConfig | null)[] {
+  if (!cop) return [];
+  const gauge = (name: string) => ({
     type: "gauge",
     entity: cop,
-    name: t("cop"),
+    name,
     min: 0,
     max: 7,
     needle: true,
     severity: { red: 0, yellow: 3, green: 4 },
-  };
-  if (!state) return gauge;
-  return {
+  });
+  if (!state) return [gauge(t("cop"))];
+  const when = (states: string[], name: string) => ({
     type: "conditional",
-    conditions: [{ condition: "state", entity: state, state: RUNNING_STATES }],
-    card: gauge,
-  };
+    conditions: [{ condition: "state", entity: state, state: states }],
+    card: gauge(name),
+  });
+  return [when(["heating"], t("cop")), when(DHW_STATES, t("cop_dhw"))];
 }
 
 /** The room temperature: the user's chosen sensor wins over the thermostat's. */
@@ -158,6 +180,7 @@ function roomEntity(pump: HeatPumpConfig): string | undefined {
 
 export function pumpView(pump: HeatPumpConfig, t: Localize, index: number): LovelaceViewConfig {
   const w = pump.weheat;
+  const state = w.heat_pump_state;
   const room = roomEntity(pump);
   const outdoor = pump.outdoor_entity_id ?? w.outside_temperature;
   // Supply is the water going into the heating system (CH inlet sensor). The
@@ -187,14 +210,19 @@ export function pumpView(pump: HeatPumpConfig, t: Localize, index: number): Love
   const live = section([
     heading(t("live"), "mdi:heat-pump"),
     tile(w.heat_pump_state, t("state")),
-    copGauge(w.cop, w.heat_pump_state, t),
+    ...copGauges(w.cop, state, t),
     tile(room, t("room")),
     // Only with a thermostat that reports a room target; without one the
     // sensor stays unavailable.
     whenAvailable(tile(w.thermostat_room_temperature_setpoint, t("room_setpoint"))),
     tile(outdoor, t("outdoor")),
-    tile(supply, t("supply")),
-    tile(w.thermostat_water_setpoint, t("supply_setpoint")),
+    // During a hot-water run the water goes through the tank coil: the house
+    // supply sensor reads a stale loop and the supply setpoint does not
+    // apply. The tank and its target take their place.
+    pumpOutlet ? duringStates(tile(supply, t("supply")), state, DHW_STATES, false) : tile(supply, t("supply")),
+    duringStates(tile(w.thermostat_water_setpoint, t("supply_setpoint")), state, DHW_STATES, false),
+    duringStates(tile(w.dhw_top_temperature, t("dhw_top")), state, DHW_STATES, true),
+    duringStates(tile(pump.control?.dhw_target_readback, t("dhw_pump_target")), state, DHW_STATES, true),
     tile(w.water_inlet_temperature, t("return")),
     tile(pumpOutlet, t("pump_outlet")),
     tile(pump.insights.delta_t, t("delta_t_short")),

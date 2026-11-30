@@ -7,6 +7,19 @@ notes of its GitHub release, which HACS shows when offering the update.
 
 ## [Unreleased]
 
+### Fixed
+
+- ΔT during a hot-water run is now the heat pump's outlet minus its return,
+  instead of the stale house supply minus the tank coil's return, which gave
+  large negative values. In standby, when no water flows, ΔT is unknown. The
+  sensor's `circuit` attribute says which circuit it measures.
+
+### Changed
+
+- Live: during a hot-water run the house supply and its setpoint make way
+  for the tank temperature and the heat pump's hot-water target, and the COP
+  gauge is labelled "COP (hot water)".
+
 ## [0.10.0] - 2026-11-29
 
 ### Added

@@ -106,3 +106,46 @@ async def test_delta_t_prefers_ch_inlet_and_falls_back(
         state.attributes["supply_entity_id"]
         == (weheat.entity_ids["water_outlet_temperature"])
     )
+
+
+async def test_delta_t_follows_the_heated_circuit(
+    hass: HomeAssistant, weheat: FakeWeheat, insights_entry: MockConfigEntry
+) -> None:
+    sensors = dict(WEHEAT_SENSORS)
+    sensors["ch_inlet_temperature"] = ("weheat_ch_inlet", "°C", "temperature")
+    weheat = add_weheat_pump(hass, sensors=sensors, entry=weheat.entry)
+    ids = weheat.entity_ids
+    celsius = {"unit_of_measurement": "°C"}
+    hass.states.async_set(ids["heat_pump_state"], "heating")
+    hass.states.async_set(ids["water_outlet_temperature"], "40", celsius)
+    hass.states.async_set(ids["ch_inlet_temperature"], "36", celsius)
+    hass.states.async_set(ids["water_inlet_temperature"], "31", celsius)
+
+    await hass.config_entries.async_setup(insights_entry.entry_id)
+    await hass.async_block_till_done()
+    entity_id = _delta_t_entity_id(hass)
+    state = hass.states.get(entity_id)
+    assert float(state.state) == pytest.approx(5.0)
+    assert state.attributes["circuit"] == "heating"
+
+    # Hot water: the house loop is stale, the pump outlet feeds the tank coil.
+    hass.states.async_set(ids["heat_pump_state"], "dhw")
+    hass.states.async_set(ids["ch_inlet_temperature"], "22.4", celsius)
+    hass.states.async_set(ids["water_outlet_temperature"], "42.2", celsius)
+    hass.states.async_set(ids["water_inlet_temperature"], "35.5", celsius)
+    await hass.async_block_till_done()
+    state = hass.states.get(entity_id)
+    assert float(state.state) == pytest.approx(6.7)
+    assert state.attributes["circuit"] == "dhw"
+    assert state.attributes["supply_entity_id"] == ids["water_outlet_temperature"]
+
+    hass.states.async_set(ids["heat_pump_state"], "legionella_prevention")
+    await hass.async_block_till_done()
+    assert float(hass.states.get(entity_id).state) == pytest.approx(6.7)
+
+    # Standby: no flow, no meaningful difference.
+    hass.states.async_set(ids["heat_pump_state"], "standby")
+    await hass.async_block_till_done()
+    state = hass.states.get(entity_id)
+    assert state.state == "unknown"
+    assert state.attributes["circuit"] == "none"
