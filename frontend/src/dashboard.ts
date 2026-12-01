@@ -51,6 +51,13 @@ function duringStates(
   };
 }
 
+/** Two tiles side by side; when only one exists it takes the full row. */
+function pair(a: LovelaceCardConfig | null, b: LovelaceCardConfig | null): (LovelaceCardConfig | null)[] {
+  if (a && b) return [a, b];
+  const only = a ?? b;
+  return only ? [{ ...only, grid_options: { columns: "full" } }] : [];
+}
+
 /** Show a card only while its entity has a value. */
 function whenAvailable(card: LovelaceCardConfig | null): LovelaceCardConfig | null {
   if (!card) return null;
@@ -207,28 +214,35 @@ export function pumpView(pump: HeatPumpConfig, t: Localize, index: number): Love
   ]);
   const deltaT = present([entity(pump.insights.delta_t, t("delta_t"))]);
 
+  // Tiles in pairs that belong together, two per row; a pair missing one
+  // tile gets the full row so the next pair stays aligned. Cards hidden by a
+  // condition take no space, so a row swapped out during hot water keeps the
+  // grid intact.
+  const houseSupply = pumpOutlet ? supply : null;
+  const notDhw = (card: LovelaceCardConfig | null) => duringStates(card, state, DHW_STATES, false);
+  const onlyDhw = (card: LovelaceCardConfig | null) => duringStates(card, state, DHW_STATES, true);
   const live = section([
     heading(t("live"), "mdi:heat-pump"),
-    tile(w.heat_pump_state, t("state")),
+    ...pair(tile(w.heat_pump_state, t("state")), tile(w.compressor_percentage, t("compressor_short"))),
     ...copGauges(w.cop, state, t),
-    tile(room, t("room")),
-    // Only with a thermostat that reports a room target; without one the
-    // sensor stays unavailable.
-    whenAvailable(tile(w.thermostat_room_temperature_setpoint, t("room_setpoint"))),
-    tile(outdoor, t("outdoor")),
+    ...pair(tile(room, t("room")), tile(outdoor, t("outdoor"))),
     // During a hot-water run the water goes through the tank coil: the house
     // supply sensor reads a stale loop and the supply setpoint does not
     // apply. The tank and its target take their place.
-    pumpOutlet ? duringStates(tile(supply, t("supply")), state, DHW_STATES, false) : tile(supply, t("supply")),
-    duringStates(tile(w.thermostat_water_setpoint, t("supply_setpoint")), state, DHW_STATES, false),
-    duringStates(tile(w.dhw_top_temperature, t("dhw_top")), state, DHW_STATES, true),
-    duringStates(tile(pump.control?.dhw_target_readback, t("dhw_pump_target")), state, DHW_STATES, true),
-    tile(w.water_inlet_temperature, t("return")),
-    tile(pumpOutlet, t("pump_outlet")),
+    ...pair(notDhw(tile(houseSupply, t("supply"))), notDhw(tile(w.thermostat_water_setpoint, t("supply_setpoint")))),
+    ...pair(
+      onlyDhw(tile(w.dhw_top_temperature, t("dhw_top"))),
+      onlyDhw(tile(pump.control?.dhw_target_readback, t("dhw_pump_target"))),
+    ),
+    ...pair(
+      tile(w.water_outlet_temperature, t(houseSupply ? "pump_outlet" : "supply")),
+      tile(w.water_inlet_temperature, t("return")),
+    ),
+    ...pair(tile(w.power_input, t("power_input_short")), tile(w.power_output, t("power_output_short"))),
     tile(pump.insights.delta_t, t("delta_t_short")),
-    tile(w.power_input, t("power_input_short")),
-    tile(w.power_output, t("power_output_short")),
-    tile(w.compressor_percentage, t("compressor_short")),
+    // Only with a thermostat that reports a room target; without one the
+    // sensor stays unavailable.
+    whenAvailable(tile(w.thermostat_room_temperature_setpoint, t("room_setpoint"))),
   ]);
 
   const day = section([

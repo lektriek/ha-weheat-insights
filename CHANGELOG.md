@@ -7,6 +7,12 @@ notes of its GitHub release, which HACS shows when offering the update.
 
 ## [Unreleased]
 
+### Changed
+
+- Live: tiles that belong together now share a row: state and compressor
+  usage, room and outdoor, supply and its setpoint (tank and its target
+  during hot water), heat pump outlet and return, power and heat.
+
 ## [0.10.1] - 2026-11-30
 
 ### Fixed
